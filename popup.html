@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>DataHeist</title>
+  <link rel="stylesheet" href="popup.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Oxanium:wght@300;600;700&display=swap"
+    rel="stylesheet">
+</head>
+
+<body class="theme-dark">
+  <div class="shell">
+
+    <!-- ── TOPBAR ── -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark">
+          <img src="icons/logo.png" alt="Logo" style="width: 100%; height: 100%; object-fit: contain; border: none;">
+        </div>
+        <div class="brand-info">
+          <span class="brand-name"><span class="version-data">Data</span><span class="version-heist">Heist</span></span>
+          <span class="site-pill" id="site-info">—</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-open-settings" class="icon-ghost" title="Settings">
+          <!-- Spanner closed state -->
+          <svg id="settings-icon-closed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+            </path>
+          </svg>
+          <!-- X close state -->
+          <svg id="settings-icon-open" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" style="display:none">
+            <path d="M3 3l10 10M13 3L3 13" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ── STATS ROW ── -->
+    <div class="stats-row">
+      <div class="stat-chip">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round">
+          <circle cx="7" cy="5" r="2" />
+          <path d="M2 12c0-2.8 2.2-5 5-5s5 2.2 5 5" />
+        </svg>
+        <span class="stat-num" id="count-cookies">0</span>
+        <span class="stat-lbl">Cookies</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-chip">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="10" height="8" rx="1.5" />
+          <path d="M5 6h4M5 8.5h2" />
+        </svg>
+        <span class="stat-num" id="count-ls">0</span>
+        <span class="stat-lbl">Local Storage</span>
+      </div>
+    </div>
+
+    <!-- ── TAB BAR ── -->
+    <div class="tab-bar">
+      <input type="radio" id="tab-cookies" name="storage-tab" value="cookies">
+      <label for="tab-cookies">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round">
+          <circle cx="6" cy="4" r="1.5" />
+          <path d="M1.5 10c0-2.5 2-4.5 4.5-4.5S10.5 7.5 10.5 10" />
+        </svg>
+        Cookies
+      </label>
+
+      <input type="radio" id="tab-ls" name="storage-tab" value="localStorage">
+      <label for="tab-ls">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1.5" y="2.5" width="9" height="7" rx="1" />
+          <path d="M4 5h4M4 7.5h2.5" />
+        </svg>
+        Local
+      </label>
+
+      <input type="radio" id="tab-both" name="storage-tab" value="both" checked>
+      <label for="tab-both">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round">
+          <path d="M2 6h8M6 2v8" />
+        </svg>
+        All
+      </label>
+
+      <div class="tab-indicator"></div>
+    </div>
+
+    <!-- ── ACTION BAR ── -->
+    <div class="action-bar">
+      <!-- Row 1: Search -->
+      <div class="search-row">
+        <div class="search-box">
+          <svg class="search-ico" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round">
+            <circle cx="6" cy="6" r="4" />
+            <path d="M10 10l2.5 2.5" />
+          </svg>
+          <input type="text" id="search-input" placeholder="Search keys or values…" autocomplete="off"
+            spellcheck="false">
+        </div>
+      </div>
+      <!-- Row 2: Buttons evenly spread -->
+      <div class="btn-row">
+        <button id="btn-add" class="pill-btn accent bar-btn" title="New entry">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round">
+            <path d="M6 1v10M1 6h10" />
+          </svg>
+          New
+        </button>
+        <button id="btn-delete-all" class="pill-btn danger bar-btn" title="Delete All Items">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path
+              d="M2 3.5h10M5 3.5v-1a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1M5.5 6.5v4M8.5 6.5v4M3.5 3.5l.8 8a1 1 0 0 0 1 .9h3.4a1 1 0 0 0 1-.9l.8-8" />
+          </svg>
+          Delete
+        </button>
+        <button id="btn-refresh" class="pill-btn ghost bar-btn" title="Reload Page">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 7A5 5 0 1 1 8.5 2.5" />
+            <path d="M8.5 1v2.5H11" />
+          </svg>
+          Reload
+        </button>
+        <button id="btn-export" class="pill-btn ghost bar-btn" title="Export JSON">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round">
+            <path d="M7 2v8M4.5 7.5L7 10l2.5-2.5" />
+            <path d="M2 12h10" />
+          </svg>
+          Export
+        </button>
+        <button id="btn-import" class="pill-btn ghost bar-btn" title="Import JSON">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round">
+            <path d="M7 10V2M4.5 4.5L7 2l2.5 2.5" />
+            <path d="M2 12h10" />
+          </svg>
+          Import
+        </button>
+      </div>
+    </div>
+
+    <!-- ── DATA LIST ── -->
+    <div class="data-pane" id="data-list"></div>
+
+    <!-- ── FOOTER ── -->
+    <footer class="statusbar">
+      <span class="status-tag">
+        <span class="version-data">Data</span><span class="version-heist">Heist</span> <span
+          class="version-num">v1.2.4</span>
+      </span>
+      <a class="sig-link" href="https://www.linkedin.com/in/abdul-ahadit" target="_blank" title="Abdul Ahad">
+        Built with ❤️ by<span class="sig-name">4H4D</span>
+      </a>
+    </footer>
+
+  </div><!-- /.shell -->
+
+  <!-- ═══════════ SETTINGS MODAL ═══════════ -->
+  <div id="settings-modal" class="overlay hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+            </path>
+          </svg>
+          Settings
+        </div>
+        <button id="btn-close-settings" class="close-btn" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round">
+            <path d="M2 2l10 10M12 2L2 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">Confirm Deletions</div>
+            <div class="setting-desc">Show a prompt before deleting</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="setting-confirm">
+            <span class="track"><span class="thumb"></span></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">Auto-Refresh</div>
+            <div class="setting-desc">Reload data when popup opens</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="setting-refresh">
+            <span class="track"><span class="thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="settings-section-title">Appearance</div>
+
+        <div class="setting-row col">
+          <div class="setting-name">Theme</div>
+          <div class="theme-picker">
+            <label class="theme-opt" id="opt-auto">
+              <input type="radio" name="theme-pick" value="auto">
+              <span class="theme-swatch auto-swatch">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M0 6C0 2.68629 2.68629 0 6 0H10V20H6C2.68629 20 0 17.3137 0 14V6Z" fill="#ffffff" />
+                  <rect x="3" y="7" width="6" height="2" rx="1" fill="#e5e7eb" />
+                  <rect x="3" y="11" width="4" height="2" rx="1" fill="#e5e7eb" />
+                  <path d="M10 0H14C17.3137 0 20 2.68629 20 6V14C20 17.3137 17.3137 20 14 20H10V0Z" fill="#1e1e1e" />
+                  <rect x="11" y="7" width="6" height="2" rx="1" fill="#3c3c3c" />
+                  <rect x="11" y="11" width="5" height="2" rx="1" fill="#3c3c3c" />
+                </svg>
+              </span>
+              <span class="theme-opt-lbl">Auto</span>
+            </label>
+            <label class="theme-opt" id="opt-dark">
+              <input type="radio" name="theme-pick" value="dark">
+              <span class="theme-swatch dark-swatch">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <rect width="20" height="20" rx="6" fill="#1e1e1e" />
+                  <rect x="3" y="7" width="14" height="2" rx="1" fill="#3c3c3c" />
+                  <rect x="3" y="11" width="9" height="2" rx="1" fill="#3c3c3c" />
+                </svg>
+              </span>
+              <span class="theme-opt-lbl">Dark</span>
+            </label>
+            <label class="theme-opt" id="opt-light">
+              <input type="radio" name="theme-pick" value="light">
+              <span class="theme-swatch light-swatch">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <rect width="20" height="20" rx="6" fill="#ffffff" />
+                  <rect x="3" y="7" width="14" height="2" rx="1" fill="#e5e7eb" />
+                  <rect x="3" y="11" width="9" height="2" rx="1" fill="#e5e7eb" />
+                </svg>
+              </span>
+              <span class="theme-opt-lbl">Light</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ EDITOR MODAL ═══════════ -->
+  <div id="editor-modal" class="overlay hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="modal-title">New Entry</div>
+        <button id="btn-close-modal" class="close-btn" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round">
+            <path d="M2 2l10 10M12 2L2 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <form id="editor-form" autocomplete="off">
+          <input type="hidden" id="edit-type">
+          <input type="hidden" id="edit-original-name">
+          <div class="field-group">
+            <label class="field-label" for="edit-name">Key / Name</label>
+            <input class="field-input" type="text" id="edit-name" placeholder="my_key" required>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="edit-value">Value</label>
+            <textarea class="field-input field-textarea" id="edit-value" rows="4" placeholder="value…"
+              required></textarea>
+          </div>
+          <div id="cookie-fields" class="cookie-only">
+            <div class="field-group">
+              <label class="field-label" for="edit-domain">Domain</label>
+              <input class="field-input" type="text" id="edit-domain" placeholder=".example.com">
+            </div>
+            <div class="two-col">
+              <div class="field-group">
+                <label class="field-label" for="edit-path">Path</label>
+                <input class="field-input" type="text" id="edit-path" value="/">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="edit-expiration">Expiry (Unix)</label>
+                <input class="field-input" type="number" id="edit-expiration">
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="check-label"><input type="checkbox" id="edit-secure"> Secure</label>
+              <label class="check-label"><input type="checkbox" id="edit-httponly"> HttpOnly</label>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="edit-samesite">SameSite</label>
+              <select class="field-input" id="edit-samesite">
+                <option value="unspecified">Unspecified</option>
+                <option value="no_restriction">None</option>
+                <option value="lax">Lax</option>
+                <option value="strict">Strict</option>
+              </select>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="sheet-foot">
+        <button id="btn-cancel-edit" class="pill-btn ghost">Cancel</button>
+        <button id="btn-save-edit" class="pill-btn accent">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ JSON MODAL ═══════════ -->
+  <div id="json-modal" class="overlay hidden">
+    <div class="sheet wide-sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="json-modal-title">Export JSON</div>
+        <button id="btn-close-json-modal" class="close-btn" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round">
+            <path d="M2 2l10 10M12 2L2 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body code-body">
+        <textarea id="json-editor-content" class="code-area" spellcheck="false"
+          placeholder='{ "paste": "your JSON here or click Upload" }'></textarea>
+        <input type="file" id="json-file-upload" accept=".json" style="display:none">
+      </div>
+      <div class="sheet-foot split-foot">
+        <button id="btn-json-action" class="pill-btn ghost">
+          <span id="json-action-icon-wrap" style="display:flex;align-items:center;">
+            <svg id="json-icon-copy" width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor"
+              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="7" height="7" rx="1.5" />
+              <path d="M2 9V2h7" />
+            </svg>
+            <svg id="json-icon-upload" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor"
+              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <path d="M7 10V2M4 5l3-3 3 3" />
+              <path d="M2 12h10" />
+            </svg>
+          </span>
+          <span id="json-action-text">Copy</span>
+        </button>
+        <div class="foot-right">
+          <button id="btn-json-download" class="pill-btn blue">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"
+              stroke-linecap="round">
+              <path d="M6.5 1.5v7M4 6.5l2.5 2.5 2.5-2.5" />
+              <path d="M2 10.5h9" />
+            </svg>
+            Download
+          </button>
+          <button id="btn-json-import" class="pill-btn accent">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"
+              stroke-linecap="round">
+              <path d="M6.5 9V2M4 4l2.5-2.5L9 4" />
+              <path d="M2 10.5h9" />
+            </svg>
+            Import
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ CONFIRM MODAL ═══════════ -->
+  <div id="confirm-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="sheet confirm-sheet">
+      <div class="confirm-icon-wrap">
+        <div class="confirm-icon-ring">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 22h18M10 22V10M18 22V10M7 10h14M12 10V7a2 2 0 0 1 2-2 2 2 0 0 1 2 2v3M12 14v4M16 14v4" />
+          </svg>
+        </div>
+      </div>
+      <div class="confirm-body">
+        <h3 class="confirm-title" id="confirm-title">Delete All</h3>
+        <p class="confirm-desc" id="confirm-desc">This action cannot be undone.</p>
+      </div>
+      <div class="confirm-actions">
+        <button id="confirm-cancel" class="pill-btn ghost confirm-btn">Cancel</button>
+        <button id="confirm-ok" class="pill-btn confirm-btn confirm-delete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="alert"></div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+
+</html>
