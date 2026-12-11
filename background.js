@@ -1,7 +1,7 @@
-// DataHeist - Background Service Worker
+// TokenStack - Background Service Worker
 
 chrome.runtime.onInstalled.addListener(() => {
-  console.log("DataHeist installed.");
+  console.log("TokenStack installed.");
   // Initialize default options if needed
   chrome.storage.local.get(['theme', 'confirmBeforeDelete'], (result) => {
     if (Object.keys(result).length === 0) {

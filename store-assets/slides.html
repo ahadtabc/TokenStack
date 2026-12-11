@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TokenStack — Store Screenshots</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; }
+  body { background: #fff; font-family: Inter, Helvetica, Arial, sans-serif; }
+  .slide {
+    width: 1280px; height: 800px; position: relative; overflow: hidden;
+    display: flex; align-items: center; gap: 72px; padding: 0 92px;
+    background: #ffffff; color: #141414;
+  }
+  .slide.dark { background: #101210; color: #f4f4f2; }
+  .eyebrow { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .eyebrow img { width: 40px; height: 40px; }
+  .eyebrow span { font-size: 13px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: #14743a; }
+  h1 { font-size: 56px; line-height: 1.04; letter-spacing: -0.032em; font-weight: 720; max-width: 560px; }
+  h1 .g { color: #14743a; }
+  .sub { font-size: 20px; line-height: 1.55; color: #5f6468; margin-top: 22px; max-width: 520px; }
+  .dark .sub { color: #a7ada7; }
+  .ticks { margin-top: 30px; display: flex; flex-direction: column; gap: 11px; font-size: 15px; font-weight: 550; }
+  .ticks span::before { content: "✓"; color: #14743a; font-weight: 800; margin-right: 10px; }
+  .shot {
+    height: 648px; width: auto; flex: none; border-radius: 20px;
+    border: 1px solid #e2e2de; box-shadow: 0 28px 80px rgba(20, 24, 20, 0.16);
+  }
+  .dark .shot { border-color: #2c2f2c; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.5); }
+  .pagenum { position: absolute; left: 92px; bottom: 34px; font-size: 11px; letter-spacing: 0.2em; color: #a3a8a3; }
+  .dark .pagenum { color: #5c655c; }
+</style>
+</head>
+<body>
+
+  <section class="slide">
+    <div>
+      <div class="eyebrow"><img src="../icons/logo.png"><span>TokenStack</span></div>
+      <h1>Every cookie.<br>Every key. <span class="g">One popup.</span></h1>
+      <p class="sub">Inspect, edit, and manage Cookies, Local Storage and Session Storage for the active site — including parent domains and sibling <span style="font-family:Consolas,monospace;font-size:17px">api.*</span> subdomains.</p>
+      <div class="ticks"><span>Full DevTools fields per cookie</span><span>Site-wide capture, not just the tab</span><span>100% local. No account, no tracking</span></div>
+    </div>
+    <img class="shot" src="captures/shot1-list.png">
+    <div class="pagenum">TOKENSTACK — 01</div>
+  </section>
+
+  <section class="slide dark">
+    <div>
+      <div class="eyebrow"><img src="../icons/logo.png"><span>TokenStack</span></div>
+      <h1>All the fields.<br><span class="g">Click to copy.</span></h1>
+      <p class="sub">Expand any row: domain, path, expires, size, HttpOnly, Secure, SameSite, partition key and cross-site ancestor. Click any value to copy it exactly — or grab the whole record as JSON.</p>
+      <div class="ticks"><span>Partition-key aware</span><span>Live size in the editor</span><span>Copy JSON per entry</span></div>
+    </div>
+    <img class="shot" src="captures/shot2-detail.png">
+    <div class="pagenum">TOKENSTACK — 02</div>
+  </section>
+
+  <section class="slide">
+    <div>
+      <div class="eyebrow"><img src="../icons/logo.png"><span>TokenStack</span></div>
+      <h1>Back up. Restore. <span class="g">Exactly.</span></h1>
+      <p class="sub">Export a site's storage to JSON and import it back on its own domains, paths, and partitions — faithful session restore for debugging and QA.</p>
+      <div class="ticks"><span>JSON export / import</span><span>Host-only cookies preserved</span><span>Light, Dark &amp; Auto themes</span></div>
+    </div>
+    <img class="shot" src="captures/shot3-export.png">
+    <div class="pagenum">TOKENSTACK — 03</div>
+  </section>
+
+  <section class="slide dark">
+    <div>
+      <div class="eyebrow"><img src="../icons/logo.png"><span>TokenStack</span></div>
+      <h1>Your popup.<br><span class="g">Your rules.</span></h1>
+      <p class="sub">Light, Dark and Auto themes that follow your system, plus an optional confirmation prompt before anything is deleted. Settings never leave your device.</p>
+      <div class="ticks"><span>Auto theme follows your OS</span><span>Delete confirmations you control</span><span>100% local — no account, no sync</span></div>
+    </div>
+    <img class="shot" src="captures/shot4-settings.png">
+    <div class="pagenum">TOKENSTACK — 04</div>
+  </section>
+
+</body>
+</html>

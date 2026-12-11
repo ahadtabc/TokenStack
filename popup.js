@@ -6,18 +6,102 @@ import { Utils } from './utils/helpers.js';
 let currentTab   = null;
 let cookiesData  = [];
 let lsData       = {};
+let ssData       = {};
 let currentView  = 'both';
 let searchQuery  = '';
 let settings = { confirmBeforeDelete: true, autoRefresh: true, theme: 'dark' };
 let _confirmResolve = null;
+let editingItem  = null;
 
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────
 const $  = id => document.getElementById(id);
 const $$ = sel => document.querySelector(sel);
 
-// ─── Security ─────────────────────────────────────────────────────────────
-document.addEventListener('contextmenu', event => event.preventDefault());
+// ─── Security + field context menu ────────────────────────────────────────
+// Right-click is blocked everywhere except text fields, where a small
+// Cut / Copy / Paste / Select All / Copy All menu is shown instead.
+let ctxField = null;
+
+function hideCtxMenu() {
+  const m = $('ctx-menu');
+  if (m) m.hidden = true;
+  ctxField = null;
+}
+
+function showCtxMenu(field, x, y) {
+  const menu = $('ctx-menu');
+  if (!menu) return;
+  ctxField = field;
+  const readonly = field.readOnly || field.disabled;
+  const hasSel = typeof field.selectionStart === 'number' && field.selectionEnd > field.selectionStart;
+  menu.querySelector('[data-ctx="cut"]').classList.toggle('disabled', readonly || !hasSel);
+  menu.querySelector('[data-ctx="copy"]').classList.toggle('disabled', !hasSel);
+  menu.querySelector('[data-ctx="paste"]').classList.toggle('disabled', readonly);
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(4, Math.min(x, window.innerWidth - r.width - 6)) + 'px';
+  menu.style.top = Math.max(4, Math.min(y, window.innerHeight - r.height - 6)) + 'px';
+  field.focus();
+}
+
+function isTextField(el) {
+  if (!el) return false;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  return ['', 'text', 'search', 'url', 'email', 'password', 'number', 'tel'].includes((el.type || '').toLowerCase());
+}
+
+document.addEventListener('contextmenu', event => {
+  const field = event.target.closest?.('input, textarea');
+  if (isTextField(field) && !field.disabled) {
+    event.preventDefault();
+    showCtxMenu(field, event.clientX, event.clientY);
+  } else {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener('click', event => {
+  if (!$('ctx-menu')?.contains(event.target)) hideCtxMenu();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') hideCtxMenu();
+});
+
+$('ctx-menu')?.addEventListener('click', async event => {
+  const btn = event.target.closest('[data-ctx]');
+  if (!btn || btn.classList.contains('disabled')) return;
+  const f = ctxField;
+  const action = btn.dataset.ctx;
+  hideCtxMenu();
+  if (!f) return;
+  f.focus();
+  try {
+    if (action === 'select-all') {
+      f.select?.();
+    } else if (action === 'copy-all') {
+      await navigator.clipboard.writeText(f.value || '');
+      toast('Copied all', 'success');
+    } else if (action === 'copy') {
+      await navigator.clipboard.writeText(f.value.slice(f.selectionStart, f.selectionEnd));
+      toast('Copied', 'success');
+    } else if (action === 'cut') {
+      await navigator.clipboard.writeText(f.value.slice(f.selectionStart, f.selectionEnd));
+      f.setRangeText('', f.selectionStart, f.selectionEnd, 'end');
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+      toast('Cut', 'success');
+    } else if (action === 'paste') {
+      const t = await navigator.clipboard.readText();
+      if (t) {
+        f.setRangeText(t, f.selectionStart, f.selectionEnd, 'end');
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+  } catch {
+    toast(action === 'paste' ? 'Paste blocked — use Ctrl+V' : 'Copy failed', 'error');
+  }
+});
 document.addEventListener('keydown', event => {
   if (
     event.key === 'F12' || 
@@ -30,6 +114,13 @@ document.addEventListener('keydown', event => {
 
 // ─── Init ─────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
+  // Footer version always comes from the manifest (single source of truth)
+  const vn = $('version-num');
+  const manifestVersion = chrome.runtime.getManifest?.()?.version;
+  if (vn && manifestVersion) vn.textContent = 'v' + manifestVersion;
+  const sv = $('settings-version');
+  if (sv && manifestVersion) sv.textContent = `TokenStack v${manifestVersion}`;
+
   // Load settings & apply theme
   chrome.storage.local.get(
     { theme: 'auto', confirmBeforeDelete: true, autoRefresh: true },
@@ -39,7 +130,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       // Sync settings sheet UI
       $('setting-confirm').checked = items.confirmBeforeDelete;
-      $('setting-refresh').checked = items.autoRefresh;
+      const refreshToggle = $('setting-refresh');
+      if (refreshToggle) refreshToggle.checked = items.autoRefresh;
 
       const pick = document.querySelector(`input[name="theme-pick"][value="${items.theme}"]`);
       if (pick) pick.checked = true;
@@ -77,10 +169,12 @@ function applyTheme(theme) {
 // ─── Data ─────────────────────────────────────────────────────────────────
 async function loadData() {
   if (!currentTab) return;
-  cookiesData = await StorageService.getCookies(currentTab.url);
+  cookiesData = await StorageService.getCookies(currentTab.url, currentTab.id);
   lsData      = await StorageService.getLocalStorage(currentTab.id);
+  ssData      = await StorageService.getSessionStorage(currentTab.id);
   $('count-cookies').textContent = cookiesData.length;
   $('count-ls').textContent      = Object.keys(lsData).length;
+  $('count-ss').textContent      = Object.keys(ssData).length;
   render();
 }
 
@@ -95,6 +189,9 @@ function render() {
   if (currentView === 'localStorage' || currentView === 'both') {
     items.push(...Object.keys(lsData).map(k => ({ name: k, value: lsData[k], _type: 'localStorage' })));
   }
+  if (currentView === 'sessionStorage' || currentView === 'both') {
+    items.push(...Object.keys(ssData).map(k => ({ name: k, value: ssData[k], _type: 'sessionStorage' })));
+  }
 
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
@@ -106,9 +203,7 @@ function render() {
   if (!items.length) {
     list.innerHTML = `
       <div class="empty-state">
-        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="8" y="10" width="24" height="20" rx="3"/><path d="M14 17h12M14 22h8"/>
-        </svg>
+        <span class="material-symbols-rounded" aria-hidden="true">inbox</span>
         <p>${searchQuery ? 'No results match your search.' : 'No data found for this site.'}</p>
       </div>`;
     return;
@@ -117,11 +212,53 @@ function render() {
   items.forEach((item, idx) => {
     const isCk   = item._type === 'cookie';
     const isLs   = item._type === 'localStorage';
+    const isSs   = item._type === 'sessionStorage';
     let badge = '';
     if (isCk) badge = '<span class="row-badge ck">CK</span>';
+    else if (isSs) badge = '<span class="row-badge ss">SS</span>';
     else badge = '<span class="row-badge ls">LS</span>';
     const valStr = (item.value || '');
     const preview = Utils.truncate(valStr, 80);
+    const domainHint = isCk && item.domain
+      ? `<span class="row-domain" title="Cookie domain">${escHtml(item.domain)}</span>`
+      : '';
+
+    // DevTools-style fields: size, expiry, SameSite, partition (all fetched via chrome.cookies)
+    const sizeB = isCk ? Utils.cookieSize(item) : Utils.storageSize(item.name, item.value);
+    const expiryLabel = isCk ? Utils.formatExpiry(item) : '—';
+    const expiryShort = isCk ? Utils.expiryShort(item) : '';
+    const sameSiteLabel = isCk ? Utils.sameSiteLabel(item) : '—';
+    const partitionLabel = isCk ? Utils.partitionLabel(item) : '—';
+    const crossLabel = isCk && item.partitionKey
+      ? (item.partitionKey.hasCrossSiteAncestor ? 'Yes' : 'No')
+      : '—';
+    const metaParts = isCk
+      ? [item.path || '/', expiryShort, `${sizeB} B`,
+         item.secure ? 'Secure' : '', item.httpOnly ? 'HttpOnly' : '',
+         sameSiteLabel !== '—' ? `SameSite=${sameSiteLabel}` : ''].filter(Boolean)
+      : [`${sizeB} B`];
+    const metaLine = `<div class="meta-line">${escHtml(metaParts.join(' · '))}</div>`;
+    const fieldRows = isCk ? [
+      ['Name', item.name],
+      ['Value', item.value || ''],
+      ['Domain', item.domain || '—'],
+      ['Path', item.path || '/'],
+      ['Expires / Max-Age', expiryLabel],
+      ['Size', `${sizeB} bytes`],
+      ['HttpOnly', item.httpOnly ? '✓' : '—'],
+      ['Secure', item.secure ? '✓' : '—'],
+      ['SameSite', sameSiteLabel],
+      ['Partition key', partitionLabel],
+      ['Cross-site ancestor', crossLabel],
+      ['Host-only', item.hostOnly ? 'Yes' : 'No'],
+    ] : [
+      ['Name', item.name],
+      ['Value', item.value || ''],
+      ['Domain', Utils.getDomainFromUrl(currentTab.url)],
+      ['Size', `${sizeB} bytes`],
+      ['Type', isSs ? 'Session Storage' : 'Local Storage'],
+    ];
+    const detailHtml = `<div class="row-detail" style="display:none"><div class="detail-head"><span>Details — click a value to copy</span><button class="detail-copyall" type="button">Copy JSON</button></div>${fieldRows.map(([l, v]) => `<div class="drow"><span class="dlabel">${escHtml(l)}</span><span class="dval" data-label="${escHtml(l)}">${escHtml(String(v))}</span></div>`).join('')}</div>`;
 
     const row = document.createElement('div');
     row.className = 'data-row';
@@ -132,28 +269,57 @@ function render() {
         <div class="row-meta">
           ${badge}
           <span class="row-key">${escHtml(item.name)}</span>
+          ${domainHint}
         </div>
-        <div class="row-val" title="Click to expand">${escHtml(preview)}</div>
+        <div class="row-val" title="Click for all fields">${escHtml(preview)}</div>
+        ${metaLine}
       </div>
+      ${detailHtml}
       <div class="row-actions">
         <button class="row-act" title="Copy value">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><path d="M2 9V2h7"/></svg>
+          <span class="material-symbols-rounded" aria-hidden="true">content_copy</span>
         </button>
         <button class="row-act" title="Edit">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2l2 2-7 7H2V9l7-7z"/></svg>
+          <span class="material-symbols-rounded" aria-hidden="true">edit</span>
         </button>
+        ${isSs ? `<button class="row-act" title="Clone entry"><span class="material-symbols-rounded" aria-hidden="true">file_copy</span></button>` : ''}
         <button class="row-act danger" title="Delete">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5h9M4.5 3.5v-1a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1M5.5 6v3.5M7.5 6v3.5M3 3.5l.7 7a1 1 0 0 0 1 .9h2.6a1 1 0 0 0 1-.9l.7-7"/></svg>
+          <span class="material-symbols-rounded" aria-hidden="true">delete</span>
         </button>
       </div>`;
 
     const valEl  = row.querySelector('.row-val');
-    const [btnCopy, btnEdit, btnDel] = row.querySelectorAll('.row-act');
+    const btnCopy = row.querySelector('[title="Copy value"]');
+    const btnEdit = row.querySelector('[title="Edit"]');
+    const btnDel  = row.querySelector('[title="Delete"]');
+    const btnClone = row.querySelector('[title="Clone entry"]');
 
-    // Expand value on click
-    valEl.addEventListener('click', () => {
-      const expanded = valEl.classList.toggle('expanded');
-      valEl.textContent = expanded ? valStr : preview;
+    // Click row / value to expand the full DevTools-style detail panel
+    const detailEl = row.querySelector('.row-detail');
+    let detailOpen = false;
+    const toggleDetail = () => {
+      detailOpen = !detailOpen;
+      detailEl.style.display = detailOpen ? 'block' : 'none';
+    };
+    valEl.addEventListener('click', e => { e.stopPropagation(); toggleDetail(); });
+    row.querySelector('.row-left').addEventListener('click', toggleDetail);
+    detailEl.querySelectorAll('.dval').forEach(el => el.addEventListener('click', e => {
+      e.stopPropagation();
+      navigator.clipboard.writeText(el.textContent);
+      toast(`Copied ${el.dataset.label}`, 'success');
+    }));
+    detailEl.querySelector('.detail-copyall').addEventListener('click', e => {
+      e.stopPropagation();
+      const obj = isCk
+        ? {
+            name: item.name, value: item.value || '', domain: item.domain || '', path: item.path || '/',
+            secure: !!item.secure, httpOnly: !!item.httpOnly, sameSite: item.sameSite || 'unspecified',
+            session: !!item.session, hostOnly: !!item.hostOnly,
+            expirationDate: item.expirationDate || null, size: sizeB, partitionKey: item.partitionKey || null
+          }
+        : { type: isSs ? 'sessionStorage' : 'localStorage', name: item.name, value: item.value || '', size: sizeB };
+      navigator.clipboard.writeText(JSON.stringify(obj, null, 2));
+      toast('Copied JSON', 'success');
     });
 
     // Copy
@@ -169,17 +335,32 @@ function render() {
       openEditor(item, item._type);
     });
 
+    // Clone (Session Storage rows): duplicate with a _copy suffix
+    btnClone?.addEventListener('click', async e => {
+      e.stopPropagation();
+      try {
+        const existing = new Set(Object.keys(ssData));
+        let cloneName = `${item.name}_copy`;
+        let n = 2;
+        while (existing.has(cloneName)) cloneName = `${item.name}_copy${n++}`;
+        await StorageService.setSessionStorageItem(currentTab.id, cloneName, item.value || '');
+        toast(`Cloned as "${cloneName}"`, 'success');
+        await loadData();
+      } catch (err) { toast('Clone failed', 'error'); }
+    });
+
     // Delete
     btnDel.addEventListener('click', async e => {
       e.stopPropagation();
-      const ok = await customConfirm(
+      const ok = await confirmDelete(
         `Delete "${item.name}"?`,
         'This will permanently remove this item from the site.'
       );
       if (!ok) return;
       try {
-        if (item._type === 'cookie') await StorageService.deleteCookie(currentTab.url, item.name);
+        if (item._type === 'cookie') await StorageService.deleteCookie(StorageService.getCookieUrl(item) || currentTab.url, item.name);
         else if (item._type === 'localStorage') await StorageService.deleteLocalStorageItem(currentTab.id, item.name);
+        else if (item._type === 'sessionStorage') await StorageService.deleteSessionStorageItem(currentTab.id, item.name);
         toast('Deleted', 'success');
         await loadData();
       } catch (err) { toast('Delete failed', 'error'); }
@@ -205,33 +386,37 @@ function bindEvents() {
     await loadData();
   });
   $('btn-add').addEventListener('click', () =>
-    openEditor(null, currentView === 'localStorage' ? 'localStorage' : 'cookie')
+    openEditor(null, currentView === 'localStorage' ? 'localStorage' : currentView === 'sessionStorage' ? 'sessionStorage' : 'cookie')
   );
 
   // Delete All
   $('btn-delete-all').addEventListener('click', async () => {
     const isCookieView = currentView === 'cookies';
     const isLsView     = currentView === 'localStorage';
+    const isSsView     = currentView === 'sessionStorage';
     const isBoth       = currentView === 'both';
 
     const cookieCount  = cookiesData.length;
     const lsCount      = Object.keys(lsData).length;
+    const ssCount      = Object.keys(ssData).length;
 
     let what = '';
     let count = 0;
     if (isCookieView)  { what = `${cookieCount} cookie${cookieCount !== 1 ? 's' : ''}`;      count = cookieCount; }
     else if (isLsView) { what = `${lsCount} local storage item${lsCount !== 1 ? 's' : ''}`;  count = lsCount; }
-    else { 
-      count = cookieCount + lsCount;
+    else if (isSsView) { what = `${ssCount} session storage item${ssCount !== 1 ? 's' : ''}`; count = ssCount; }
+    else {
+      count = cookieCount + lsCount + ssCount;
       let parts = [];
       if (cookieCount) parts.push(`${cookieCount} cookie${cookieCount !== 1 ? 's' : ''}`);
       if (lsCount) parts.push(`${lsCount} local storage item${lsCount !== 1 ? 's' : ''}`);
+      if (ssCount) parts.push(`${ssCount} session storage item${ssCount !== 1 ? 's' : ''}`);
       what = parts.join(', ');
     }
 
     if (count === 0) { toast('Nothing to delete', ''); return; }
 
-    const ok = await customConfirm(
+    const ok = await confirmDelete(
       'Delete All',
       `Permanently delete ${what} for this site?\nThis action cannot be undone.`
     );
@@ -240,10 +425,13 @@ function bindEvents() {
     try {
       const tasks = [];
       if (isCookieView || isBoth) {
-        for (const c of cookiesData) tasks.push(StorageService.deleteCookie(currentTab.url, c.name));
+        for (const c of cookiesData) tasks.push(StorageService.deleteCookie(StorageService.getCookieUrl(c) || currentTab.url, c.name));
       }
       if (isLsView || isBoth) {
         for (const k of Object.keys(lsData)) tasks.push(StorageService.deleteLocalStorageItem(currentTab.id, k));
+      }
+      if (isSsView || isBoth) {
+        for (const k of Object.keys(ssData)) tasks.push(StorageService.deleteSessionStorageItem(currentTab.id, k));
       }
       await Promise.all(tasks);
       toast(`Deleted ${count} item${count !== 1 ? 's' : ''}`, 'success');
@@ -253,40 +441,126 @@ function bindEvents() {
     }
   });
 
+  // JSON modal (Variant 7 — Document Card): mode + validation helpers
+  const jsonModal = $('json-modal');
+  const jsonExportEl = $('json-export-content');
+  const jsonImportEl = $('json-editor-content');
+
+  function setJsonMode(mode) {
+    jsonModal.dataset.mode = mode;
+    $('json-tab-export').classList.toggle('active', mode === 'export');
+    $('json-tab-import').classList.toggle('active', mode === 'import');
+    $('btn-json-download').style.display = mode === 'export' ? '' : 'none';
+    $('btn-json-import').style.display = mode === 'export' ? 'none' : '';
+    // Unified left button: Copy (export) / Upload (import)
+    $('json-action-text').textContent = mode === 'export' ? 'Copy' : 'Upload';
+    $('json-icon-copy').style.display = mode === 'export' ? '' : 'none';
+    $('json-icon-upload').style.display = mode === 'export' ? 'none' : '';
+    $('btn-json-action').dataset.mode = mode === 'export' ? 'copy' : 'upload';
+  }
+
+  function refreshExport(resetPeek = true) {
+    const json = ImportExportService.generateExportJSON(currentTab.url, cookiesData, lsData, ssData, currentView);
+    jsonExportEl.value = json;
+    const domain = Utils.getDomainFromUrl(currentTab.url);
+    $('json-export-filename').textContent = `${domain}-tokenstack.json`;
+    let meta = '';
+    try {
+      const d = JSON.parse(json);
+      const c = Array.isArray(d.cookies) ? d.cookies.length : 0;
+      const l = d.localStorage ? Object.keys(d.localStorage).length : 0;
+      const s = d.sessionStorage ? Object.keys(d.sessionStorage).length : 0;
+      const bytes = new Blob([json]).size;
+      const size = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+      const parts = [`${c} cookies`, `${l} local items`];
+      if ('sessionStorage' in d) parts.push(`${s} session items`);
+      meta = `${parts.join(' · ')} · ${size}`;
+    } catch { meta = ''; }
+    $('json-export-meta').textContent = meta;
+    if (resetPeek) {
+      $('json-peek-area').classList.remove('open');
+      $('json-peek-label').textContent = 'Peek inside';
+    }
+  }
+
+  function validateJsonInput() {
+    const text = jsonImportEl.value;
+    const wrap = $('json-valid');
+    const txt = $('json-valid-text');
+    wrap.classList.remove('ok', 'err');
+    if (!text.trim()) { txt.textContent = 'Paste JSON or drop a file to validate'; return; }
+    try {
+      const d = JSON.parse(text);
+      if (!d.version || (!d.cookies && !d.localStorage && !d.sessionStorage)) throw new Error('Invalid TokenStack JSON file format.');
+      const c = Array.isArray(d.cookies) ? d.cookies.length : 0;
+      const l = d.localStorage && typeof d.localStorage === 'object' ? Object.keys(d.localStorage).length : 0;
+      const s = d.sessionStorage && typeof d.sessionStorage === 'object' ? Object.keys(d.sessionStorage).length : 0;
+      const bytes = new Blob([text]).size;
+      const size = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+      wrap.classList.add('ok');
+      const parts = [`${c} cookies`, `${l} local items`];
+      if (d.sessionStorage) parts.push(`${s} session items`);
+      txt.textContent = `Valid TokenStack JSON — ${parts.join(' · ')} · ${size}`;
+    } catch (err) {
+      wrap.classList.add('err');
+      txt.textContent = err.message.startsWith('Invalid TokenStack') ? err.message : `Invalid JSON — ${err.message.slice(0, 60)}`;
+    }
+  }
+
+  function loadJsonFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      jsonImportEl.value = ev.target.result;
+      validateJsonInput();
+      setJsonResult('');
+      toast('File loaded', 'success');
+    };
+    reader.onerror = () => toast('Error reading file', 'error');
+    reader.readAsText(file);
+  }
+
+  function setJsonResult(text, ok) {
+    const r = $('json-result');
+    r.textContent = text || '';
+    r.classList.toggle('ok', !!text && ok);
+    r.classList.toggle('err', !!text && !ok);
+  }
+
   // Export
   $('btn-export').addEventListener('click', () => {
-    const json = ImportExportService.generateExportJSON(currentTab.url, cookiesData, lsData, currentView);
-    $('json-editor-content').value = json;
-    $('json-modal-title').textContent = 'Export JSON';
-    $('btn-json-download').style.display = '';
-    $('btn-json-import').style.display   = 'none';
-    
-    // Set unified action button to Copy
-    $('json-action-text').textContent = 'Copy';
-    $('json-icon-copy').style.display = '';
-    $('json-icon-upload').style.display = 'none';
-    $('btn-json-action').dataset.mode = 'copy';
-    
-    $('json-editor-content').readOnly    = true;
+    refreshExport(true);
+    setJsonMode('export');
     showOverlay('json-modal');
   });
 
   // Import
   $('btn-import').addEventListener('click', () => {
-    $('json-editor-content').value    = '';
-    $('json-modal-title').textContent = 'Import JSON';
-    $('btn-json-download').style.display = 'none';
-    $('btn-json-import').style.display   = '';
-    
-    // Set unified action button to Upload
-    $('json-action-text').textContent = 'Upload';
-    $('json-icon-copy').style.display = 'none';
-    $('json-icon-upload').style.display = '';
-    $('btn-json-action').dataset.mode = 'upload';
-    
-    $('json-editor-content').readOnly    = false;
+    setJsonMode('import');
+    validateJsonInput();
     showOverlay('json-modal');
   });
+
+  // Document Card mode tabs + peek toggle
+  $('json-tab-export').addEventListener('click', () => { refreshExport(false); setJsonMode('export'); });
+  $('json-tab-import').addEventListener('click', () => setJsonMode('import'));
+  $('btn-json-peek').addEventListener('click', () => {
+    const area = $('json-peek-area');
+    area.classList.toggle('open');
+    $('json-peek-label').textContent = area.classList.contains('open') ? 'Hide preview' : 'Peek inside';
+  });
+
+  // Import document card: click to browse, drag-and-drop to load
+  const jsonDocImport = $('json-doc-import');
+  jsonDocImport.addEventListener('click', () => $('json-file-upload').click());
+  ['dragover', 'dragenter'].forEach(ev => jsonDocImport.addEventListener(ev, e => { e.preventDefault(); jsonDocImport.classList.add('drag'); }));
+  ['dragleave', 'dragend'].forEach(ev => jsonDocImport.addEventListener(ev, () => jsonDocImport.classList.remove('drag')));
+  jsonDocImport.addEventListener('drop', e => {
+    e.preventDefault();
+    jsonDocImport.classList.remove('drag');
+    loadJsonFile(e.dataTransfer.files[0]);
+  });
+  jsonImportEl.addEventListener('input', () => { validateJsonInput(); setJsonResult(''); });
 
   // Settings
   $('btn-open-settings').addEventListener('click', () => {
@@ -305,7 +579,7 @@ function bindEvents() {
   $('btn-close-settings').addEventListener('click', closeSettings);
 
   $('setting-confirm').addEventListener('change', saveSettings);
-  $('setting-refresh').addEventListener('change', saveSettings);
+  $('setting-refresh')?.addEventListener('change', saveSettings);
   document.querySelectorAll('input[name="theme-pick"]').forEach(r =>
     r.addEventListener('change', e => { applyTheme(e.target.value); saveSettings(); })
   );
@@ -322,7 +596,7 @@ function bindEvents() {
   $('btn-json-action').addEventListener('click', async () => {
     const mode = $('btn-json-action').dataset.mode;
     if (mode === 'copy') {
-      navigator.clipboard.writeText($('json-editor-content').value);
+      navigator.clipboard.writeText(jsonExportEl.value);
       toast('Copied', 'success');
     } else if (mode === 'upload') {
       $('json-file-upload').click();
@@ -330,39 +604,34 @@ function bindEvents() {
   });
 
   $('json-file-upload').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      $('json-editor-content').value = ev.target.result;
-      toast('File loaded', 'success');
-    };
-    reader.onerror = () => toast('Error reading file', 'error');
-    reader.readAsText(file);
+    loadJsonFile(e.target.files[0]);
     e.target.value = '';
   });
 
   $('btn-json-download').addEventListener('click', () => {
     const domain = Utils.getDomainFromUrl(currentTab.url);
-    ImportExportService.downloadJSON($('json-editor-content').value, `${domain}-dataheist.json`);
+    ImportExportService.downloadJSON(jsonExportEl.value, `${domain}-tokenstack.json`);
     toast('Downloaded', 'success');
   });
   $('btn-json-import').addEventListener('click', async () => {
-    const json = $('json-editor-content').value;
+    const json = jsonImportEl.value;
     if (!json.trim()) return;
     const res = await ImportExportService.processImport(json, currentTab.url, currentTab.id, currentView);
     if (res.success) {
       const cCount = res.results.cookiesImported;
       const lsCount = res.results.localStorageImported;
+      const ssCount = res.results.sessionStorageImported || 0;
       let msgParts = [];
       if (cCount > 0) msgParts.push(`${cCount} cookie${cCount !== 1 ? 's' : ''}`);
       if (lsCount > 0) msgParts.push(`${lsCount} local storage item${lsCount !== 1 ? 's' : ''}`);
+      if (ssCount > 0) msgParts.push(`${ssCount} session storage item${ssCount !== 1 ? 's' : ''}`);
       
       const msg = msgParts.length > 0 ? `Imported ${msgParts.join(' and ')}` : 'Nothing was imported';
       toast(msg, 'success');
       hideOverlay('json-modal');
       await loadData();
     } else {
+      setJsonResult(`Import failed: ${res.error}`, false);
       toast(`Import failed: ${res.error}`, 'error');
     }
   });
@@ -381,20 +650,52 @@ function bindEvents() {
 // ─── Settings ─────────────────────────────────────────────────────────────
 function saveSettings() {
   settings.confirmBeforeDelete = $('setting-confirm').checked;
-  settings.autoRefresh         = $('setting-refresh').checked;
+  settings.autoRefresh         = $('setting-refresh')?.checked ?? settings.autoRefresh;
   chrome.storage.local.set(settings);
 }
 
 // Wire up setting toggles to save immediately
 $('setting-confirm').addEventListener('change', saveSettings);
-$('setting-refresh').addEventListener('change', saveSettings);
+$('setting-refresh')?.addEventListener('change', saveSettings);
+['edit-name', 'edit-value', 'edit-domain', 'edit-path'].forEach(id =>
+  $(id)?.addEventListener('input', updateEditSize));
+$('edit-expiration')?.addEventListener('input', updateExpiryHint);
 
 // ─── Overlay helpers ──────────────────────────────────────────────────────
 function showOverlay(id) { $(id).classList.remove('hidden'); }
 function hideOverlay(id) { $(id).classList.add('hidden'); }
 
 // ─── Editor ───────────────────────────────────────────────────────────────
+function normalizePartitionSite(raw) {
+  let s = (raw || '').trim();
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  try { return new URL(s).origin; } catch { return s; }
+}
+
+function updateExpiryHint() {
+  const el = $('edit-expiry-human');
+  if (!el) return;
+  const v = $('edit-expiration').value;
+  if (!v) { el.textContent = 'Session cookie (no expiry)'; return; }
+  const d = new Date(parseFloat(v) * 1000);
+  el.textContent = isNaN(d) ? 'Invalid timestamp' : d.toLocaleString();
+}
+
+function updateEditSize() {
+  const el = $('edit-size');
+  if (!el) return;
+  const name = $('edit-name').value || '';
+  const value = $('edit-value').value || '';
+  if ($('edit-type').value === 'cookie') {
+    el.value = Utils.cookieSize({ name, value, domain: $('edit-domain').value || '', path: $('edit-path').value || '/' }) + ' B';
+  } else {
+    el.value = Utils.storageSize(name, value) + ' B';
+  }
+}
+
 function openEditor(item, type) {
+  editingItem = item;
   $('modal-title').textContent = item ? 'Edit Entry' : 'New Entry';
   $('edit-type').value          = type;
   $('edit-original-name').value = item ? item.name : '';
@@ -411,10 +712,14 @@ function openEditor(item, type) {
     $('edit-secure').checked    = item?.secure   || false;
     $('edit-httponly').checked  = item?.httpOnly || false;
     $('edit-samesite').value    = item?.sameSite || 'unspecified';
+    $('edit-partition').value        = item?.partitionKey?.topLevelSite || '';
+    $('edit-partition-cross').checked = !!item?.partitionKey?.hasCrossSiteAncestor;
   } else {
     cFields.style.display = 'none';
   }
 
+  updateExpiryHint();
+  updateEditSize();
   showOverlay('editor-modal');
 }
 
@@ -427,22 +732,49 @@ async function handleSave(e) {
 
   try {
     if (type === 'cookie') {
-      if (oldName && oldName !== name) await StorageService.deleteCookie(currentTab.url, oldName);
+      const domainValue = $('edit-domain').value.trim();
+      const pathValue   = $('edit-path').value.trim() || '/';
+      const secure      = $('edit-secure').checked;
+
+      const oldCookieUrl = editingItem && editingItem.domain
+        ? StorageService.getCookieUrl(editingItem)
+        : currentTab.url;
+      const cookieUrl = StorageService.getCookieUrl({
+        domain: domainValue.replace(/^\./, ''),
+        path: pathValue,
+        secure
+      }) || currentTab.url;
+
+      if (oldName && oldName !== name) await StorageService.deleteCookie(oldCookieUrl, oldName);
+
       const exp = $('edit-expiration').value;
-      await StorageService.setCookie({
-        url:    currentTab.url,
+      const keepHostOnly = Boolean(editingItem?.hostOnly) && domainValue === editingItem.domain;
+      const cookieObj = {
+        url:    cookieUrl,
         name, value,
-        domain: $('edit-domain').value   || undefined,
-        path:   $('edit-path').value     || '/',
-        secure: $('edit-secure').checked,
+        domain: keepHostOnly ? undefined : (domainValue || undefined),
+        path:   pathValue,
+        secure,
         httpOnly: $('edit-httponly').checked,
         sameSite: $('edit-samesite').value === 'unspecified' ? undefined : $('edit-samesite').value,
         ...(exp ? { expirationDate: parseFloat(exp) } : {})
-      });
+      };
+      const partSite = normalizePartitionSite($('edit-partition').value);
+      if (partSite) {
+        cookieObj.partitionKey = {
+          topLevelSite: partSite,
+          hasCrossSiteAncestor: $('edit-partition-cross').checked
+        };
+      }
+      await StorageService.setCookie(cookieObj);
     } else if (type === 'localStorage') {
       if (oldName && oldName !== name) await StorageService.deleteLocalStorageItem(currentTab.id, oldName);
       await StorageService.setLocalStorageItem(currentTab.id, name, value);
+    } else if (type === 'sessionStorage') {
+      if (oldName && oldName !== name) await StorageService.deleteSessionStorageItem(currentTab.id, oldName);
+      await StorageService.setSessionStorageItem(currentTab.id, name, value);
     }
+    editingItem = null;
     toast('Saved', 'success');
     hideOverlay('editor-modal');
     await loadData();
@@ -450,6 +782,11 @@ async function handleSave(e) {
 }
 
 // ─── Custom Confirm Modal ────────────────────────────────────────────────
+function confirmDelete(title, desc) {
+  if (!settings.confirmBeforeDelete) return Promise.resolve(true);
+  return customConfirm(title, desc);
+}
+
 function customConfirm(title, desc) {
   return new Promise(resolve => {
     _confirmResolve = resolve;
@@ -481,13 +818,13 @@ function toast(msg, type = '') {
   const el = $('toast');
   let icon = '';
   if (type === 'success') {
-    icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--c-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M20 6L9 17l-5-5"/></svg>`;
+    icon = `<span class="material-symbols-rounded" style="color:var(--c-accent)" aria-hidden="true">check_circle</span>`;
   } else if (type === 'error') {
-    icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--c-red)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+    icon = `<span class="material-symbols-rounded" style="color:var(--c-red)" aria-hidden="true">error</span>`;
   } else if (type === 'warning') {
-    icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+    icon = `<span class="material-symbols-rounded" style="color:#f59e0b" aria-hidden="true">warning</span>`;
   } else {
-    icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; opacity: 0.7"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+    icon = `<span class="material-symbols-rounded" style="opacity:.7" aria-hidden="true">info</span>`;
   }
   el.innerHTML = `<div class="toast-content">${icon}<span>${msg}</span></div>`;
   el.className   = `toast show ${type}`;

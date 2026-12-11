@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "DataHeist",
-  "version": "1.2.4",
-  "description": "Control Browser Storage Like Never Before. Inspect, export, edit, and manage Cookies and Local Storage data.",
+  "name": "TokenStack — Cookie Editor, Local & Session Storage Manager",
+  "version": "1.3.0",
+  "description": "View, edit, clone, export & import cookies, local & session storage for any site. Site-wide capture, 100% local — no tracking.",
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

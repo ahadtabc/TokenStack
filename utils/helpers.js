@@ -1,4 +1,6 @@
-// DataHeist - Utilities
+// TokenStack - Utilities
+
+const byteLen = (s) => new Blob([s ?? '']).size;
 
 export const Utils = {
   formatDate: (timestamp) => {
@@ -28,6 +30,42 @@ export const Utils = {
     else if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
     else return (bytes / 1048576).toFixed(1) + ' MB';
   },
+
+  // Byte length of a string (UTF-8), matching how DevTools reports cookie Size.
+  byteLength: (str) => byteLen(str),
+
+  // DevTools-style cookie size: name + value + domain + path (bytes).
+  cookieSize: (c) => {
+    if (!c) return 0;
+    return byteLen(c.name) + byteLen(c.value) + byteLen(c.domain) + byteLen(c.path);
+  },
+
+  // Local Storage entry size: name + value (bytes).
+  storageSize: (name, value) => byteLen(name) + byteLen(value),
+
+  // Full expiry label: "Session" or a locale date-time.
+  formatExpiry: (c) => {
+    if (!c || c.session || !c.expirationDate) return 'Session';
+    return new Date(c.expirationDate * 1000).toLocaleString();
+  },
+
+  // Short expiry for meta lines: "Session" or YYYY-MM-DD.
+  expiryShort: (c) => {
+    if (!c || c.session || !c.expirationDate) return 'Session';
+    return new Date(c.expirationDate * 1000).toISOString().slice(0, 10);
+  },
+
+  // Chrome reports no_restriction / unspecified; DevTools shows None / blank.
+  sameSiteLabel: (c) => {
+    switch (c?.sameSite) {
+      case 'no_restriction': return 'None';
+      case 'lax': return 'Lax';
+      case 'strict': return 'Strict';
+      default: return '—';
+    }
+  },
+
+  partitionLabel: (c) => c?.partitionKey?.topLevelSite || '—',
 
   showToast: (message, type = 'success') => {
     const existingToast = document.querySelector('.toast');

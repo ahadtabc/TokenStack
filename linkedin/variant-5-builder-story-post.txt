@@ -1,0 +1,16 @@
+I kept digging through DevTools at 2AM just to find one cookie.
+
+Not metaphorically. My auth token lived on api.myapp.com, my session on the parent domain, and every debugging session started with the same treasure hunt.
+
+So I built the tool I wished existed: TokenStack.
+
+It's a small Chrome extension that puts Cookies, Local Storage and Session Storage in one slim popup — including cookies on parent domains and sibling subdomains that normal tools miss. Click any value to copy it, clone session entries we're testing, edit anything, and export the whole lot to JSON when you need to reproduce a bug on another machine.
+
+Three months of evenings. One extension. 100% local — nothing leaves your browser.
+
+It's live (and free) here:
+https://chromewebstore.google.com/detail/dataheist/kfpedmkbcpipmdocaghiimogndoihkje
+
+If the 2AM cookie hunt sounds familiar, I'd love your feedback.
+
+#BuildInPublic #WebDev #IndieHacker #ChromeExtension

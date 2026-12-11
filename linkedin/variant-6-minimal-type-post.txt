@@ -1,0 +1,11 @@
+TokenStack.
+
+Every cookie. Every key. One popup.
+
+A Chrome extension to inspect, edit, clone, export and import Cookies, Local Storage and Session Storage — including cookies hiding on parent domains and sibling subdomains.
+
+100% local. No account. No tracking.
+
+https://chromewebstore.google.com/detail/dataheist/kfpedmkbcpipmdocaghiimogndoihkje
+
+#WebDev #ChromeExtension #Minimal
