@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local packaging
+*.zip
+*.crx
+*.pem
+
+# Screenshot scratch
+screenshots/probe*.png
+screenshots/assets/popup.png.tmp

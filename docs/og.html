@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TokenStack OG card</title>
+<style>
+  html, body {
+    margin: 0;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: #0B0E14;
+    color: #F8FAFC;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .card {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 84px;
+  }
+
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(760px 520px at 88% 6%, rgba(59,130,246,.22), transparent 70%),
+      radial-gradient(560px 420px at 4% 96%, rgba(96,165,250,.10), transparent 70%);
+  }
+
+  .inner { position: relative; z-index: 2; }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .top img {
+    width: 70px;
+    height: 70px;
+    border-radius: 17px;
+    box-shadow: 0 18px 44px -14px rgba(59,130,246,.7);
+  }
+
+  .top .name {
+    font-size: 27px;
+    font-weight: 650;
+    letter-spacing: -.02em;
+    color: #E2E8F0;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 74px;
+    line-height: 1.04;
+    letter-spacing: -.032em;
+    font-weight: 700;
+    max-width: 900px;
+  }
+
+  h1 .dim { color: #64748B; }
+
+  .foot {
+    position: absolute;
+    left: 84px;
+    right: 84px;
+    bottom: 56px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 20px;
+    color: #94A3B8;
+    letter-spacing: .01em;
+  }
+
+  .foot .sep { color: #334155; }
+  .foot b { color: #CBD5E1; font-weight: 600; }
+
+  .chips {
+    display: flex;
+    gap: 10px;
+    margin-top: 34px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 16px;
+  }
+
+  .chip {
+    padding: 8px 14px;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 8px;
+    color: #94A3B8;
+    background: rgba(255,255,255,.025);
+  }
+
+  .chip.on {
+    border-color: rgba(96,165,250,.45);
+    background: rgba(59,130,246,.15);
+    color: #DBEAFE;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="inner">
+    <div class="top">
+      <img src="icon.png" alt="">
+      <span class="name">TokenStack</span>
+    </div>
+    <h1>Cookies from every subdomain.<br><span class="dim">Not just the current tab.</span></h1>
+    <div class="chips">
+      <span class="chip on">www.</span>
+      <span class="chip">api.</span>
+      <span class="chip">auth.</span>
+      <span class="chip">.example.com</span>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>Chrome extension</b>
+    <span class="sep">·</span>
+    <span>100% local</span>
+    <span class="sep">·</span>
+    <span>Open source</span>
+  </div>
+</div>
+</body>
+</html>

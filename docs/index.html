@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TokenStack — cookies from every subdomain, not just the current tab</title>
+<meta name="description" content="A Chrome extension that reads cookies across the parent domain and sibling subdomains, plus local and session storage, in one searchable list. Entirely local.">
+
+<!-- Change these three URLs if you host somewhere other than GitHub Pages -->
+<link rel="canonical" href="https://ahadtabc.github.io/TokenStack/">
+<meta property="og:url" content="https://ahadtabc.github.io/TokenStack/">
+<meta property="og:image" content="https://ahadtabc.github.io/TokenStack/og.png">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="TokenStack — cookies from every subdomain">
+<meta property="og:description" content="Your session cookie isn't on the domain you're browsing. TokenStack reads the whole site, not just the current origin.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="TokenStack — cookies from every subdomain">
+<meta name="twitter:description" content="Your session cookie isn't on the domain you're browsing. TokenStack reads the whole site.">
+<meta name="theme-color" content="#0B0E14">
+
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0B0E14;
+    --panel: #111827;
+    --line: rgba(255,255,255,.09);
+    --text: #F8FAFC;
+    --muted: #94A3B8;
+    --dim: #64748B;
+    --accent: #60A5FA;
+    --brand: #3B82F6;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(900px 600px at 82% -8%, rgba(59,130,246,.14), transparent 68%),
+      radial-gradient(700px 500px at -8% 42%, rgba(96,165,250,.07), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(11,14,20,.72);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 64px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 650;
+    letter-spacing: -.01em;
+    color: var(--text);
+    font-size: 15.5px;
+  }
+
+  .brand img { width: 26px; height: 26px; border-radius: 7px; }
+
+  .nav .spacer { flex: 1; }
+
+  .nav a.link {
+    color: var(--muted);
+    font-size: 14px;
+    padding: 6px 2px;
+  }
+
+  .nav a.link:hover { color: var(--text); text-decoration: none; }
+
+  @media (max-width: 620px) {
+    .nav a.link.hide-sm { display: none; }
+  }
+
+  /* buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 20px;
+    border-radius: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: transform .12s ease, background .15s ease, border-color .15s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: #2f74e0; }
+
+  .btn-ghost {
+    background: rgba(255,255,255,.04);
+    border-color: var(--line);
+    color: #E2E8F0;
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); }
+
+  .nav .btn { padding: 8px 15px; font-size: 13.5px; }
+
+  /* hero */
+  .hero {
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    gap: 56px;
+    align-items: center;
+    padding: 84px 0 76px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 22px;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px rgba(96,165,250,.9);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(34px, 4.4vw, 52px);
+    line-height: 1.07;
+    letter-spacing: -.028em;
+    font-weight: 700;
+  }
+
+  h1 .dim { color: var(--dim); }
+
+  .lede {
+    margin: 22px 0 0;
+    font-size: clamp(16px, 1.5vw, 18.5px);
+    color: var(--muted);
+    max-width: 52ch;
+  }
+
+  .cta-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 32px;
+    flex-wrap: wrap;
+  }
+
+  .micro {
+    margin: 20px 0 0;
+    font-size: 13px;
+    color: #8B98AC;
+    letter-spacing: .01em;
+  }
+
+  .micro b { color: #E2E8F0; font-weight: 600; }
+
+  /* hero visual */
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 16px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015));
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #CBD5E1;
+  }
+
+  .row .dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; flex: 0 0 auto; }
+  .row.on { border-color: rgba(96,165,250,.42); background: rgba(59,130,246,.12); color: #DBEAFE; }
+  .row.on .dot { background: var(--accent); box-shadow: 0 0 12px rgba(96,165,250,.9); }
+
+  .row .count { margin-left: auto; font-size: 12px; color: var(--dim); }
+
+  .merge {
+    text-align: center;
+    color: var(--dim);
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    padding: 4px 0;
+  }
+
+  .merged {
+    border: 1px solid rgba(96,165,250,.35);
+    border-radius: 12px;
+    background: rgba(59,130,246,.07);
+    padding: 14px 16px;
+  }
+
+  .merged .label {
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .merged .bar {
+    height: 7px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, rgba(96,165,250,.85), rgba(59,130,246,.2));
+    margin-bottom: 7px;
+  }
+  .merged .bar:nth-child(3) { width: 82%; }
+  .merged .bar:nth-child(4) { width: 64%; }
+  .merged .bar:nth-child(5) { width: 91%; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; gap: 44px; padding: 56px 0 60px; }
+  }
+
+  /* sections */
+  section { padding: 68px 0; border-top: 1px solid var(--line); }
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: clamp(24px, 2.6vw, 31px);
+    letter-spacing: -.022em;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .section-lede {
+    margin: 0 0 40px;
+    color: var(--muted);
+    font-size: 16.5px;
+    max-width: 62ch;
+  }
+
+  /* explanation */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+
+  @media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+
+  .step {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 22px;
+    background: rgba(255,255,255,.022);
+  }
+
+  .step .n {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: .1em;
+    margin-bottom: 12px;
+  }
+
+  .step h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -.01em; }
+  .step p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.62; }
+  .step code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: rgba(96,165,250,.12);
+    color: #BFDBFE;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* features */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 22px;
+    background: rgba(255,255,255,.022);
+    transition: border-color .15s ease, background .15s ease;
+  }
+
+  .card:hover { border-color: rgba(96,165,250,.3); background: rgba(59,130,246,.05); }
+
+  .card h3 { margin: 0 0 8px; font-size: 15.5px; letter-spacing: -.008em; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.62; }
+
+  .card .ico {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    background: rgba(59,130,246,.14);
+    color: var(--accent);
+    margin-bottom: 15px;
+    font-size: 15px;
+  }
+
+  /* trust */
+  .trust {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 44px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) { .trust { grid-template-columns: 1fr; gap: 32px; } }
+
+  pre {
+    margin: 0;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--brand);
+    border-radius: 11px;
+    background: rgba(0,0,0,.32);
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.8px;
+    line-height: 1.85;
+    color: #CBD5E1;
+  }
+
+  pre .c { color: var(--dim); }
+  pre .p { color: #86EFAC; }
+
+  ul.plain { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+  ul.plain li { margin-bottom: 9px; }
+  ul.plain strong { color: #E2E8F0; font-weight: 600; }
+
+  /* screenshot */
+  .shot-frame {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px;
+    background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.012));
+    box-shadow: 0 40px 90px -40px rgba(0,0,0,.9);
+  }
+
+  .shot-frame img { display: block; width: 100%; height: auto; border-radius: 9px; }
+
+  /* final cta */
+  .final {
+    text-align: center;
+    padding: 84px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .final h2 { font-size: clamp(26px, 3vw, 36px); }
+  .final .section-lede { margin: 14px auto 32px; }
+  .final .cta-row { justify-content: center; }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 34px 0 56px;
+    color: var(--dim);
+    font-size: 13.5px;
+  }
+
+  .foot {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .foot .spacer { flex: 1; }
+  .foot a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top">
+      <img src="icon.png" alt="">
+      TokenStack
+    </a>
+    <span class="spacer"></span>
+    <a class="link hide-sm" href="https://github.com/ahadtabc/TokenStack">Source</a>
+    <a class="link hide-sm" href="https://ahadtabc.github.io/TokenStack-Privacy-Policy/">Privacy</a>
+    <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/kfpedmkbcpipmdocaghiimogndoihkje">Add to Chrome</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <div class="wrap hero">
+    <div>
+      <p class="eyebrow">Chrome extension · Developer tools</p>
+      <h1>Your session cookie isn't on the domain you're browsing.</h1>
+      <p class="lede">
+        You're on <code style="font-family:var(--mono);color:#DBEAFE">www.example.com</code>. Your auth cookie
+        is on <code style="font-family:var(--mono);color:#DBEAFE">api.example.com</code>. Every cookie editor
+        shows you the current origin and nothing else.
+        <strong style="color:#E2E8F0;font-weight:600">TokenStack reads the whole site.</strong>
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/kfpedmkbcpipmdocaghiimogndoihkje">
+          Add to Chrome — free
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/ahadtabc/TokenStack">Read the source</a>
+      </div>
+      <p class="micro"><b>No account</b> · <b>No analytics</b> · <b>No network calls</b></p>
+    </div>
+
+    <div class="stack" aria-hidden="true">
+      <div class="row on"><span class="dot"></span>www.example.com<span class="count">active tab</span></div>
+      <div class="row"><span class="dot"></span>api.example.com</div>
+      <div class="row"><span class="dot"></span>auth.example.com</div>
+      <div class="row"><span class="dot"></span>.example.com</div>
+      <div class="merge">▼ &nbsp;one capture&nbsp; ▼</div>
+      <div class="merged">
+        <div class="label">TokenStack — 4 domains, 1 list</div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>The 30-second version</h2>
+      <p class="section-lede">
+        This isn't a bug in other extensions — it's what the API actually returns. Which is why
+        they all have the same blind spot.
+      </p>
+      <div class="steps">
+        <div class="step">
+          <div class="n">01</div>
+          <h3>Origin scoping</h3>
+          <p>
+            <code>chrome.cookies.getAll({ url })</code> returns the effective jar for one origin.
+            A cookie scoped to <code>api.example.com</code> is never sent to
+            <code>www.example.com</code>, so it's correctly excluded — and correctly invisible to you.
+          </p>
+        </div>
+        <div class="step">
+          <div class="n">02</div>
+          <h3>Host-only vs domain</h3>
+          <p>
+            No <code>Domain</code> attribute means host-only: exactly one host. <code>Domain=.example.com</code>
+            means every subdomain. Exporting both is easy. Re-importing them without silently
+            collapsing one into the other is not.
+          </p>
+        </div>
+        <div class="step">
+          <div class="n">03</div>
+          <h3>Partitioned cookies</h3>
+          <p>
+            With CHIPS, the same name, path and domain under a different top-level site are
+            <em>different cookies</em>. Ignore <code>partitionKey</code> on export and you restore garbage.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>What you actually get</h2>
+      <p class="section-lede">One popup, every storage type, no DevTools.</p>
+      <div class="grid">
+        <div class="card">
+          <div class="ico">◈</div>
+          <h3>Site-wide capture</h3>
+          <p>Parent domain plus sibling subdomains, reconciled by partition key into a single list.</p>
+        </div>
+        <div class="card">
+          <div class="ico">⌘</div>
+          <h3>Full DevTools parity</h3>
+          <p>Domain, path, expires, size, HttpOnly, Secure, SameSite, partition key, cross-site ancestor, host-only.</p>
+        </div>
+        <div class="card">
+          <div class="ico">✎</div>
+          <h3>Editable inline</h3>
+          <p>Change any field and watch the size recalculate. Click any value to copy it, or copy the record as JSON.</p>
+        </div>
+        <div class="card">
+          <div class="ico">⇄</div>
+          <h3>Export &amp; import</h3>
+          <p>A whole site's storage to structured JSON, restored on its own domains, paths and partitions.</p>
+        </div>
+        <div class="card">
+          <div class="ico">⌕</div>
+          <h3>One search</h3>
+          <p>Cookies, local storage and session storage filtered together in real time.</p>
+        </div>
+        <div class="card">
+          <div class="ico">◐</div>
+          <h3>Light, dark, auto</h3>
+          <p>Plus bulk delete per view, one-click clone, and per-row refresh.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Don't take our word for it</h2>
+      <p class="section-lede">
+        Extensions that can read cookies are the most abused category on the Chrome Web Store,
+        and every malicious fork also claims to be local. So run the check yourself — it takes
+        ten seconds and the source is public.
+      </p>
+      <div class="trust">
+        <div>
+          <pre><span class="c"># 1. no network code</span>
+grep -rnE "fetch\(|XMLHttpRequest|WebSocket|sendBeacon" src/
+<span class="c">#   exit 1 = clean, 0 = found, 2 = bad path</span>
+
+<span class="c"># 2. no remotely hosted code</span>
+grep -rnE "https?://" src/
+
+<span class="c"># 3. no dynamic execution</span>
+grep -rnE "eval\(|new Function\(" src/</pre>
+        </div>
+        <div>
+          <ul class="plain">
+            <li><strong>No network code.</strong> No <code>fetch</code>, XHR, WebSocket or beacons anywhere. Verified, not asserted.</li>
+            <li><strong>Broad permission, narrow use.</strong> <code>&lt;all_urls&gt;</code> is required to edit storage on whatever site you're on — but the content script runs only while the popup is open.</li>
+            <li><strong>No telemetry.</strong> No analytics, crash reporting, accounts, or remote config.</li>
+            <li><strong>No request interception.</strong> It reads the jar; it doesn't rewrite traffic.</li>
+            <li><strong>Find something?</strong> <a href="https://github.com/ahadtabc/TokenStack/blob/main/SECURITY.md">Report it privately</a> — that's a bug worth fixing.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="shot">
+    <div class="wrap">
+      <div class="shot-frame">
+        <img src="shot.png" alt="TokenStack popup showing cookies from four different domains in one list"
+             onerror="this.closest('section').style.display='none'">
+      </div>
+    </div>
+  </section>
+
+  <div class="final">
+    <div class="wrap">
+      <h2>See the cookies you've been missing.</h2>
+      <p class="section-lede">Free, local, open source. Works on Chrome and any Chromium browser.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/kfpedmkbcpipmdocaghiimogndoihkje">
+          Add to Chrome — free
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/ahadtabc/TokenStack">Browse the source</a>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>© 2026 Abdul Ahad</span>
+    <span class="spacer"></span>
+    <a href="https://github.com/ahadtabc/TokenStack">GitHub</a>
+    <a href="https://chromewebstore.google.com/detail/kfpedmkbcpipmdocaghiimogndoihkje">Chrome Web Store</a>
+    <a href="https://ahadtabc.github.io/TokenStack-Privacy-Policy/">Privacy policy</a>
+    <a href="mailto:ahadtabc@gmail.com">Email</a>
+  </div>
+</footer>
+
+</body>
+</html>

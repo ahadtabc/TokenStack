@@ -139,10 +139,23 @@ the current view are exported/imported.
 
 **Privacy:** there is no server, account, analytics, or telemetry in the code —
 storage data is read from, and written back to, the page you're viewing, and
-exports only leave the browser when you copy or download them. The popup loads
-Google Fonts (`Inter`, `JetBrains Mono`, `Oxanium`) from Google's CDN; nothing
-else is fetched. Treat exported JSON like a password file: it may contain live
-session tokens.
+exports only leave the browser when you copy or download them. All fonts are
+self-hosted in `fonts/`, so opening the popup makes **no network requests at
+all**. Treat exported JSON like a password file: it may contain live session
+tokens.
+
+### Verify it yourself
+
+```bash
+# no network APIs anywhere in the JS
+grep -rnE "fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource" --include=*.js .
+
+# no external assets (fonts, CDNs) in the markup or styles
+grep -rnE "fonts\.googleapis|fonts\.gstatic|cdn\." --include=*.html --include=*.css .
+```
+
+Both should return nothing. If either finds something, that's a bug worth
+reporting.
 
 ## 🗂️ Project Structure
 
@@ -234,9 +247,9 @@ No build step or package manager — it's a plain unpacked extension.
 - **HTML5 & CSS3** — custom design system, no heavy frameworks.
 - **Vanilla JavaScript (ES modules)** — Chrome extension APIs
   (`cookies`, `tabs`, `scripting`, `storage`).
-- **Google Fonts** — `Inter`, `JetBrains Mono`, and `Oxanium` for type;
-  `Material Symbols Rounded` (Google Fonts CDN, subset to the icons used) for
-  all icons — filled in the rail, outlined for actions and dialogs.
+- **Self-hosted fonts** — `Inter`, `JetBrains Mono`, and `Oxanium` for type;
+  `Material Symbols Rounded` (subsetted to the icons used, bundled in `fonts/`)
+  for all icons — filled in the rail, outlined for actions and dialogs.
 
 ## 👨‍💻 Author
 
