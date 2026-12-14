@@ -165,7 +165,7 @@ svg {
   flex-shrink: 0;
 }
 
-/* Material Symbols (Google Fonts) — Variant 10 hybrid:
+/* Material Symbols (self-hosted in fonts/) — Variant 10 hybrid:
    filled 500 for primary nav (.ms-nav), outline 400 elsewhere. */
 .material-symbols-rounded {
   font-family: 'Material Symbols Rounded';
