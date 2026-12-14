@@ -151,6 +151,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       $('site-info').textContent = Utils.getDomainFromUrl(currentTab.url);
       await loadData();
       bindEvents();
+      if (globalThis.TokenStackReview) {
+        TokenStackReview.maybeShow(document.getElementById('review-slot'));
+      }
     }
   });
 });
@@ -612,6 +615,7 @@ function bindEvents() {
     const domain = Utils.getDomainFromUrl(currentTab.url);
     ImportExportService.downloadJSON(jsonExportEl.value, `${domain}-tokenstack.json`);
     toast('Downloaded', 'success');
+    if (globalThis.TokenStackReview) TokenStackReview.recordSuccess();
   });
   $('btn-json-import').addEventListener('click', async () => {
     const json = jsonImportEl.value;
@@ -628,6 +632,7 @@ function bindEvents() {
       
       const msg = msgParts.length > 0 ? `Imported ${msgParts.join(' and ')}` : 'Nothing was imported';
       toast(msg, 'success');
+      if (msgParts.length > 0 && globalThis.TokenStackReview) TokenStackReview.recordSuccess();
       hideOverlay('json-modal');
       await loadData();
     } else {
